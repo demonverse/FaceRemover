@@ -58,6 +58,25 @@
   #whyFree .go { background: none; color: var(--lime); border: 1px solid var(--lime); padding: 6px 12px; cursor: pointer; font: inherit; }
   #whyFree .go:hover { background: var(--lime); color: var(--bg); }
 
+  /* metadata info dialog */
+  #metaInfo {
+    margin: auto; width: min(560px, calc(100% - 24px)); max-height: 88vh; overflow-y: auto;
+    background: var(--panel); color: #e6e6e6; border: 1px solid var(--turq); padding: 20px 20px 18px;
+    font: 15px/1.6 'Share Tech Mono', 'Courier New', monospace;
+  }
+  #metaInfo::backdrop { background: rgba(0, 0, 0, 0.75); }
+  #metaInfo h2 { color: var(--turq); font-size: 18px; margin: 0; }
+  #metaInfo h2::before { content: none; }
+  #metaInfo h3 { color: var(--lime); font-size: 15px; font-weight: normal; margin: 16px 0 4px; }
+  #metaInfo p, #metaInfo li { margin-bottom: 8px; }
+  #metaInfo ul { padding-left: 22px; }
+  #metaInfo b { color: var(--turq); font-weight: normal; }
+  #metaInfo .dlghead { position: sticky; top: -20px; z-index: 1; display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; margin: -20px 0 0; padding: 20px 0 8px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  #metaInfo .x { flex: none; font-size: 16px; padding: 2px 10px; background: none; color: var(--turq); border: 1px solid var(--turq); cursor: pointer; font: inherit; }
+  #metaInfo .x:hover { background: var(--turq); color: var(--bg); }
+  #metaInfo .go { background: none; color: var(--lime); border: 1px solid var(--lime); padding: 6px 12px; cursor: pointer; font: inherit; }
+  #metaInfo .go:hover { background: var(--lime); color: var(--bg); }
+
   /* controls */
   .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
   .mode-btn { font: 13px 'Share Tech Mono', monospace; background: none; border: 1px solid var(--border); color: var(--fg); padding: 6px 14px; cursor: pointer; }
@@ -210,21 +229,27 @@
 
   <dialog id="metaInfo" aria-labelledby="metaInfoTitle">
     <div class="dlghead">
-      <h2 id="metaInfoTitle" style="color:var(--turq);">What is metadata?</h2>
+      <h2 id="metaInfoTitle">What is metadata?</h2>
       <button type="button" class="x" data-close aria-label="Close">&#x2715;</button>
     </div>
-    <p>When you take a photo, your phone secretly tucks extra information inside the file. You never see it, but anyone who opens the file can.</p>
+    <p>When you take a photo, your phone or camera hides extra information inside the file — not in the picture itself, but tucked alongside it. This is called <b>metadata</b>.</p>
 
     <h3>What's hiding in your photos</h3>
-    <ul style="padding-left:22px;">
-      <li><b>EXIF</b> — where you were (GPS coordinates), when you took it, what phone or camera you used</li>
-      <li><b>XMP</b> — which app edited it, your name if the app added it</li>
+    <ul>
+      <li><b>EXIF</b> — where you were (GPS coordinates), when you took it, what phone or camera you used, lens settings</li>
+      <li><b>XMP</b> — which app edited it, your name if the app added it, editing history</li>
       <li><b>IPTC</b> — captions, keywords, copyright info</li>
+      <li><b>ICC profiles</b> — colour calibration data</li>
       <li><b>Thumbnails</b> — a mini copy of the original baked into the file</li>
     </ul>
+    <p>Most people never see any of this, but anyone who opens your file can. EXIF is the one that can give away your location and device.</p>
 
-    <h3>How this tool strips it</h3>
-    <p>When you download, the browser creates a brand-new PNG from the canvas — just the pixels, nothing else. No GPS, no camera info, no timestamps. A clean file.</p>
+    <h3>How this tool strips it all</h3>
+    <p>When you pixelate or stamp over a face here, the result is drawn onto a fresh canvas in your browser. When you download, the browser creates a brand-new PNG from that canvas — just the pixels, nothing else.</p>
+    <p>The new file doesn't carry over any of the original metadata. No GPS, no camera info, no timestamps, no editing history, no thumbnails. It's a clean file with nothing but the image.</p>
+
+    <h3>Why it matters for sticker artists</h3>
+    <p>When you share sticker photos online, metadata can reveal where you were when you took or edited them. If you photograph your work at home, your home address could be in the file. This tool makes sure none of that leaks out.</p>
 
     <p style="color:var(--lime);">If you do appreciate my work and want to support my expenses, you can tip me at <a href="https://ko-fi.com/dbdev" target="_blank" rel="noopener" style="color:var(--turq);">Ko-fi</a>.</p>
     <p><button type="button" class="go" data-close>got it</button></p>
