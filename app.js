@@ -233,6 +233,7 @@ function canvasCoords(e) {
 var lastPx = null;
 var pendingPoints = [];
 var rafId = null;
+var cachedRect = null;
 
 function flushPixelate() {
   rafId = null;
@@ -245,7 +246,8 @@ function queuePixelatePoints(from, to) {
   var dx = to.x - from.x;
   var dy = to.y - from.y;
   var dist = Math.sqrt(dx * dx + dy * dy);
-  var moveRatio = canvas.width / canvas.getBoundingClientRect().width;
+  var rect = cachedRect || canvas.getBoundingClientRect();
+  var moveRatio = canvas.width / rect.width;
   var step = Math.max(2, parseInt($('blockSize').value) * moveRatio / 2);
   if (dist > step) {
     var steps = Math.ceil(dist / step);
@@ -264,6 +266,7 @@ canvas.addEventListener('pointerdown', function(e) {
   e.preventDefault();
   canvas.setPointerCapture(e.pointerId);
   painting = true;
+  cachedRect = canvas.getBoundingClientRect();
 
   var p = canvasCoords(e);
 
@@ -279,12 +282,12 @@ canvas.addEventListener('pointerdown', function(e) {
 
 canvas.addEventListener('pointermove', function(e) {
   if (!originalImage) return;
-  e.preventDefault();
+  if (painting) e.preventDefault();
 
   var p = canvasCoords(e);
 
   if (mode === 'stamp') {
-    var rect = canvas.getBoundingClientRect();
+    var rect = cachedRect || canvas.getBoundingClientRect();
     stampCursor.style.display = 'block';
     stampCursor.style.left = (e.clientX - rect.left - canvasWrap.offsetLeft + canvasWrap.getBoundingClientRect().left) + 'px';
     stampCursor.style.top = (e.clientY - rect.top - canvasWrap.offsetTop + canvasWrap.getBoundingClientRect().top) + 'px';
@@ -306,6 +309,7 @@ canvas.addEventListener('pointerup', function(e) {
   }
   painting = false;
   lastPx = null;
+  cachedRect = null;
 });
 
 canvas.addEventListener('pointerleave', function() {
