@@ -123,52 +123,71 @@ $('undo').addEventListener('click', function() {
 
 // --- pixelation ---
 
-function pixelateAt(cx, cy) {
+function pixelateBatch(points) {
   var rect = canvas.getBoundingClientRect();
   var ratio = canvas.width / rect.width;
   var brushR = parseInt($('brushSize').value) * ratio / 2;
   var block = Math.max(2, Math.round(parseInt($('blockSize').value) * ratio));
+  var r2 = brushR * brushR;
 
-  var x0 = Math.max(0, Math.floor(cx - brushR));
-  var y0 = Math.max(0, Math.floor(cy - brushR));
-  var x1 = Math.min(canvas.width, Math.ceil(cx + brushR));
-  var y1 = Math.min(canvas.height, Math.ceil(cy + brushR));
+  var regionX0 = canvas.width, regionY0 = canvas.height, regionX1 = 0, regionY1 = 0;
+  for (var pi = 0; pi < points.length; pi++) {
+    regionX0 = Math.min(regionX0, points[pi].x - brushR);
+    regionY0 = Math.min(regionY0, points[pi].y - brushR);
+    regionX1 = Math.max(regionX1, points[pi].x + brushR);
+    regionY1 = Math.max(regionY1, points[pi].y + brushR);
+  }
+  var x0 = Math.max(0, Math.floor(regionX0));
+  var y0 = Math.max(0, Math.floor(regionY0));
+  var x1 = Math.min(canvas.width, Math.ceil(regionX1));
+  var y1 = Math.min(canvas.height, Math.ceil(regionY1));
+  if (x1 <= x0 || y1 <= y0) return;
 
   var imgData = ctx.getImageData(x0, y0, x1 - x0, y1 - y0);
   var d = imgData.data;
   var w = x1 - x0;
   var h = y1 - y0;
-  var r2 = brushR * brushR;
 
-  for (var by = 0; by < h; by += block) {
-    for (var bx = 0; bx < w; bx += block) {
-      var midX = bx + block / 2;
-      var midY = by + block / 2;
-      var dx = (x0 + midX) - cx;
-      var dy = (y0 + midY) - cy;
-      if (dx * dx + dy * dy > r2) continue;
+  for (var pi = 0; pi < points.length; pi++) {
+    var cx = points[pi].x;
+    var cy = points[pi].y;
+    var pxStart = Math.max(0, Math.floor(cx - brushR) - x0);
+    var pyStart = Math.max(0, Math.floor(cy - brushR) - y0);
+    var pxEnd = Math.min(w, Math.ceil(cx + brushR) - x0);
+    var pyEnd = Math.min(h, Math.ceil(cy + brushR) - y0);
 
-      var tr = 0, tg = 0, tb = 0, ta = 0, count = 0;
-      var bw = Math.min(block, w - bx);
-      var bh = Math.min(block, h - by);
+    for (var by = pxStart - (pxStart % block); by < pyEnd; by += block) {
+      if (by < pyStart - block) continue;
+      for (var bx = pxStart - (pxStart % block); bx < pxEnd; bx += block) {
+        if (bx < pxStart - block) continue;
+        var midX = bx + block / 2;
+        var midY = by + block / 2;
+        var dx = (x0 + midX) - cx;
+        var dy = (y0 + midY) - cy;
+        if (dx * dx + dy * dy > r2) continue;
 
-      for (var py = 0; py < bh; py++) {
-        for (var px = 0; px < bw; px++) {
-          var i = ((by + py) * w + (bx + px)) * 4;
-          tr += d[i]; tg += d[i + 1]; tb += d[i + 2]; ta += d[i + 3];
-          count++;
+        var tr = 0, tg = 0, tb = 0, ta = 0, count = 0;
+        var bw = Math.min(block, w - bx);
+        var bh = Math.min(block, h - by);
+
+        for (var py = 0; py < bh; py++) {
+          for (var px = 0; px < bw; px++) {
+            var i = ((by + py) * w + (bx + px)) * 4;
+            tr += d[i]; tg += d[i + 1]; tb += d[i + 2]; ta += d[i + 3];
+            count++;
+          }
         }
-      }
 
-      var ar = Math.round(tr / count);
-      var ag = Math.round(tg / count);
-      var ab = Math.round(tb / count);
-      var aa = Math.round(ta / count);
+        var ar = Math.round(tr / count);
+        var ag = Math.round(tg / count);
+        var ab = Math.round(tb / count);
+        var aa = Math.round(ta / count);
 
-      for (var py = 0; py < bh; py++) {
-        for (var px = 0; px < bw; px++) {
-          var i = ((by + py) * w + (bx + px)) * 4;
-          d[i] = ar; d[i + 1] = ag; d[i + 2] = ab; d[i + 3] = aa;
+        for (var py = 0; py < bh; py++) {
+          for (var px = 0; px < bw; px++) {
+            var i = ((by + py) * w + (bx + px)) * 4;
+            d[i] = ar; d[i + 1] = ag; d[i + 2] = ab; d[i + 3] = aa;
+          }
         }
       }
     }
@@ -212,6 +231,33 @@ function canvasCoords(e) {
 }
 
 var lastPx = null;
+var pendingPoints = [];
+var rafId = null;
+
+function flushPixelate() {
+  rafId = null;
+  if (pendingPoints.length === 0) return;
+  pixelateBatch(pendingPoints);
+  pendingPoints = [];
+}
+
+function queuePixelatePoints(from, to) {
+  var dx = to.x - from.x;
+  var dy = to.y - from.y;
+  var dist = Math.sqrt(dx * dx + dy * dy);
+  var moveRatio = canvas.width / canvas.getBoundingClientRect().width;
+  var step = Math.max(2, parseInt($('blockSize').value) * moveRatio / 2);
+  if (dist > step) {
+    var steps = Math.ceil(dist / step);
+    for (var i = 1; i <= steps; i++) {
+      var t = i / steps;
+      pendingPoints.push({ x: from.x + dx * t, y: from.y + dy * t });
+    }
+  } else {
+    pendingPoints.push(to);
+  }
+  if (!rafId) rafId = requestAnimationFrame(flushPixelate);
+}
 
 canvas.addEventListener('pointerdown', function(e) {
   if (!originalImage) return;
@@ -223,7 +269,8 @@ canvas.addEventListener('pointerdown', function(e) {
 
   if (mode === 'pixelate') {
     lastPx = p;
-    pixelateAt(p.x, p.y);
+    pendingPoints = [p];
+    if (!rafId) rafId = requestAnimationFrame(flushPixelate);
   } else {
     stampAt(p.x, p.y);
     saveState();
@@ -245,29 +292,16 @@ canvas.addEventListener('pointermove', function(e) {
 
   if (!painting) return;
 
-  if (mode === 'pixelate') {
-    if (lastPx) {
-      var dx = p.x - lastPx.x;
-      var dy = p.y - lastPx.y;
-      var dist = Math.sqrt(dx * dx + dy * dy);
-      var moveRatio = canvas.width / canvas.getBoundingClientRect().width;
-      var step = Math.max(2, parseInt($('blockSize').value) * moveRatio / 2);
-      if (dist > step) {
-        var steps = Math.ceil(dist / step);
-        for (var i = 1; i <= steps; i++) {
-          var t = i / steps;
-          pixelateAt(lastPx.x + dx * t, lastPx.y + dy * t);
-        }
-      } else {
-        pixelateAt(p.x, p.y);
-      }
-    }
+  if (mode === 'pixelate' && lastPx) {
+    queuePixelatePoints(lastPx, p);
     lastPx = p;
   }
 });
 
 canvas.addEventListener('pointerup', function(e) {
   if (painting && mode === 'pixelate') {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (pendingPoints.length) { pixelateBatch(pendingPoints); pendingPoints = []; }
     saveState();
   }
   painting = false;
