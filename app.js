@@ -64,9 +64,7 @@ $('stampSize').addEventListener('input', function() {
 
 function updateStampCursorSize() {
   if (!originalImage) return;
-  var display = canvas.getBoundingClientRect();
-  var scale = display.width / canvas.width;
-  var sz = parseInt($('stampSize').value) * scale;
+  var sz = parseInt($('stampSize').value);
   stampCursor.style.width = sz + 'px';
   stampCursor.style.height = sz + 'px';
 }
@@ -126,8 +124,10 @@ $('undo').addEventListener('click', function() {
 // --- pixelation ---
 
 function pixelateAt(cx, cy) {
-  var brushR = parseInt($('brushSize').value) / 2;
-  var block = parseInt($('blockSize').value);
+  var rect = canvas.getBoundingClientRect();
+  var ratio = canvas.width / rect.width;
+  var brushR = parseInt($('brushSize').value) * ratio / 2;
+  var block = Math.max(2, Math.round(parseInt($('blockSize').value) * ratio));
 
   var x0 = Math.max(0, Math.floor(cx - brushR));
   var y0 = Math.max(0, Math.floor(cy - brushR));
@@ -180,7 +180,9 @@ function pixelateAt(cx, cy) {
 // --- stamp ---
 
 function stampAt(cx, cy) {
-  var size = parseInt($('stampSize').value);
+  var rect = canvas.getBoundingClientRect();
+  var ratio = canvas.width / rect.width;
+  var size = parseInt($('stampSize').value) * ratio;
   var sprite = sprites[currentSprite];
   if (!sprite || !sprite.complete) return;
 
@@ -248,7 +250,8 @@ canvas.addEventListener('pointermove', function(e) {
       var dx = p.x - lastPx.x;
       var dy = p.y - lastPx.y;
       var dist = Math.sqrt(dx * dx + dy * dy);
-      var step = Math.max(2, parseInt($('blockSize').value) / 2);
+      var moveRatio = canvas.width / canvas.getBoundingClientRect().width;
+      var step = Math.max(2, parseInt($('blockSize').value) * moveRatio / 2);
       if (dist > step) {
         var steps = Math.ceil(dist / step);
         for (var i = 1; i <= steps; i++) {
